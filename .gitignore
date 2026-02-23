@@ -1,0 +1,17 @@
+# IDE
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+
+# 视频文件目录
+input/
+output/
+
+# macOS
+.DS_Store
+
+# 日志
+*.log
+nohup.out
