@@ -13,7 +13,7 @@ import logging
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-from extractor import HighlightExtractor
+from extractor_v10 import HighlightExtractor
 
 logging.basicConfig(
     level=logging.INFO,
@@ -87,8 +87,8 @@ def main():
     parser = argparse.ArgumentParser(description="批量视频高光提取")
     parser.add_argument("input_dir", help="输入视频目录")
     parser.add_argument("-o", "--output-dir", help="输出目录（默认: input_dir/highlights）")
-    parser.add_argument("-w", "--workers", type=int, default=4,
-                        help="并行 worker 数量，默认 4")
+    parser.add_argument("-w", "--workers", type=int, default=2,
+                        help="并行 worker 数量，默认 2 (v10 模型内存较大)")
     parser.add_argument("-d", "--duration", type=float, default=5.0,
                         help="每个片段时长（秒），默认 5")
     parser.add_argument("-n", "--top-n", type=int, default=2,
