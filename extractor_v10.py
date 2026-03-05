@@ -35,8 +35,8 @@ class HighlightExtractor:
 
     def __init__(
         self,
-        clip_duration: float = 10.0,
-        top_n: int = 1,
+        clip_duration: float = 5.0,
+        top_n: int = 2,
         skip_head: float = 5.0,
         skip_tail: float = 5.0,
         min_gap: float = 30.0,

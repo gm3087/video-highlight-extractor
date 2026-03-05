@@ -16,6 +16,37 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
+_faster_whisper_ok: bool | None = None
+
+
+def _can_use_faster_whisper() -> bool:
+    """检测 faster-whisper 是否可用（Rosetta 下 CTranslate2 会卡死）"""
+    global _faster_whisper_ok
+    if _faster_whisper_ok is not None:
+        return _faster_whisper_ok
+
+    try:
+        import platform
+        # macOS ARM 通过 Rosetta 运行 x86 Python → CTranslate2 不兼容
+        import sys
+        if sys.platform == "darwin" and platform.machine() == "x86_64":
+            import subprocess
+            arch = subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                capture_output=True, text=True,
+            ).stdout.strip()
+            if "Apple" in arch:
+                log.info("检测到 Rosetta 环境，跳过 faster-whisper")
+                _faster_whisper_ok = False
+                return False
+
+        from faster_whisper import WhisperModel  # noqa: F401
+        _faster_whisper_ok = True
+    except ImportError:
+        _faster_whisper_ok = False
+
+    return _faster_whisper_ok
+
 # 广告关键词（中英文）
 _AD_KEYWORDS = re.compile(
     r"(subscribe|like and share|follow me|check out|link in|discount|coupon|promo|"
@@ -93,34 +124,48 @@ def transcribe_and_classify(
     Returns:
         分类后的 segment 列表
     """
-    import whisper
+    use_faster = _can_use_faster_whisper()
 
-    log.info("加载 Whisper 模型: %s", model_size)
-    model = whisper.load_model(model_size)
-
-    log.info("开始转录...")
-    result = model.transcribe(
-        audio_path,
-        verbose=False,
-        condition_on_previous_text=False,  # 不依赖前文，加速 + 避免幻觉
-        no_speech_threshold=0.5,           # 放宽 no_speech 阈值，保留更多非语音段
-        temperature=0,                     # 确定性解码，更快
-    )
-
-    detected_lang = result.get("language", "unknown")
-    classified: list[ClassifiedSegment] = []
-
-    for seg in result["segments"]:
-        cs = _classify_segment(
-            start=seg["start"],
-            end=seg["end"],
-            text=seg["text"],
-            no_speech_prob=seg.get("no_speech_prob", 0.0),
-            avg_logprob=seg.get("avg_logprob", 0.0),
+    if use_faster:
+        from faster_whisper import WhisperModel
+        log.info("加载 faster-whisper 模型: %s (int8 CPU)", model_size)
+        model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        log.info("开始转录...")
+        segments_iter, info = model.transcribe(
+            audio_path,
+            vad_filter=True,
+            vad_parameters=dict(min_silence_duration_ms=500),
         )
-        classified.append(cs)
+        detected_lang = info.language
+        classified: list[ClassifiedSegment] = []
+        for seg in segments_iter:
+            cs = _classify_segment(
+                start=seg.start, end=seg.end, text=seg.text,
+                no_speech_prob=seg.no_speech_prob,
+                avg_logprob=seg.avg_logprob,
+            )
+            classified.append(cs)
+    else:
+        import whisper
+        log.info("加载 openai-whisper 模型: %s (CPU)", model_size)
+        model = whisper.load_model(model_size)
+        log.info("开始转录...")
+        result = model.transcribe(
+            audio_path, verbose=False,
+            condition_on_previous_text=False,
+            no_speech_threshold=0.5,
+            temperature=0,
+        )
+        detected_lang = result.get("language", "unknown")
+        classified: list[ClassifiedSegment] = []
+        for seg in result["segments"]:
+            cs = _classify_segment(
+                start=seg["start"], end=seg["end"], text=seg["text"],
+                no_speech_prob=seg.get("no_speech_prob", 0.0),
+                avg_logprob=seg.get("avg_logprob", 0.0),
+            )
+            classified.append(cs)
 
-    # 统计
     counts: dict[str, int] = {}
     for cs in classified:
         counts[cs.category] = counts.get(cs.category, 0) + 1
