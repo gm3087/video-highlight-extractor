@@ -1,16 +1,43 @@
-# IDE
-.idea/
-
 # Python
 __pycache__/
 *.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.venv/
 
-# 视频文件目录
+# Conda
+miniconda3/
+
+# 视频/音频素材
 input/
 output/
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.wav
+*.mp3
+*.flac
+
+# AI 模型缓存
+*.pt
+*.bin
+*.onnx
+*.ctranslate2
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
 
 # macOS
 .DS_Store
+
+# Linux
+*.so
 
 # 日志
 *.log
