@@ -1,72 +1,69 @@
 ---
 name: video-highlight
-description: Extract highlight clips from videos using AI (Whisper + CLIP) or audio rhythm analysis, then concat into a single output.
-metadata: {"openclaw":{"emoji":"🎬","requires":{"bins":["ffmpeg","bash"],"os":["darwin"]},"install":[{"id":"brew-ffmpeg","kind":"brew","formula":"ffmpeg","bins":["ffmpeg"],"label":"Install FFmpeg (brew)"}]}}
+description: 从视频中自动提取高光片段，支持 AI 语义分析(Whisper+CLIP)和音频节奏分析两种模式。自动检测平台/GPU/Miniconda。
+metadata: {"openclaw":{"emoji":"🎬","requires":{"bins":["bash"],"os":["darwin","linux"]}}}
 ---
 
-# Video Highlight Extractor
+# 视频高光提取
 
-Extract the most exciting clips from a video and concat them into one highlight reel.
+从视频中找出最精彩的片段，裁剪拼接为高光合集。
 
-## When to use
+## 何时使用
 
-User wants to extract highlights, best moments, or create a trailer/preview from a video file.
+用户需要从视频中提取精彩片段、制作预告片、生成视频封面素材时触发。
 
-## Setup (first run only)
+## 首次安装
 
-Before first use, run setup in the skill directory `{baseDir}`:
+运行前必须先检查 `{baseDir}/.venv/bin/python` 是否存在，不存在则执行安装：
 
 ```bash
 bash {baseDir}/setup.sh all
 ```
 
-This installs Python deps into a local `.venv`. Takes 2-5 min on first run.
+安装脚本自动处理:
+- 平台检测 (macOS Apple Silicon/Intel, Ubuntu x86_64/aarch64)
+- Miniconda 安装 (ARM 原生，自动检测并替换 x86 版 Anaconda/Miniconda)
+- GPU 检测 (NVIDIA CUDA → CUDA 版 PyTorch; Apple MPS → 标准版; 无 GPU → CPU)
+- FFmpeg 安装 (Homebrew / apt)
+- conda 环境 `video-highlight` (Python 3.11)
 
-## Core interface
+首次安装约 5 分钟，包含模型下载。
 
-### v10 — AI mode (Whisper + CLIP, recommended)
-
-```bash
-bash {baseDir}/run.sh v10 INPUT_VIDEO [options]
-```
-
-### v9 — Rhythm mode (lightweight, no AI models)
-
-```bash
-bash {baseDir}/run.sh v9 INPUT_VIDEO [options]
-```
-
-### Common options
-
-| Flag | Default | Meaning |
-|------|---------|---------|
-| `-o PATH` | `{input}_highlight.mp4` | Output file path |
-| `-d SEC` | 5 | Clip duration in seconds |
-| `-n NUM` | 2 | Number of clips to pick |
-| `--skip-head SEC` | 120 | Skip intro seconds |
-| `--skip-tail SEC` | 30 | Skip outro seconds |
-| `--min-gap SEC` | 30 | Minimum gap between clips |
-| `--whisper-model SIZE` | tiny | Whisper model: tiny/base/small (v10 only) |
-| `--json` | — | Print result as JSON |
-
-## Examples
+## 核心命令
 
 ```bash
-# Quick highlight (2 best 5s clips)
-bash {baseDir}/run.sh v10 movie.mp4
+# v10 AI 模式（推荐，Whisper 语音识别 + CLIP 画面评分）
+bash {baseDir}/run.sh v10 <视频路径> [参数]
 
-# Custom: 3 clips of 8s each, skip first 60s
-bash {baseDir}/run.sh v10 movie.mp4 -n 3 -d 8 --skip-head 60
-
-# Lightweight mode (no GPU needed)
-bash {baseDir}/run.sh v9 movie.mp4
-
-# JSON output for programmatic use
-bash {baseDir}/run.sh v10 movie.mp4 --json
+# v9 节奏模式（轻量，纯信号处理，无需 AI 模型）
+bash {baseDir}/run.sh v9 <视频路径> [参数]
 ```
 
-## Guardrails
+## 参数
 
-- Never modify or delete the input video.
-- If setup has not been run, run `bash {baseDir}/setup.sh all` first.
-- If a command fails, show the error and stop.
+| 参数 | 默认 | 说明 |
+|------|------|------|
+| `-o` | `{输入名}_highlight.mp4` | 输出路径 |
+| `-d` | 5 | 片段时长（秒） |
+| `-n` | 2 | 提取数量 |
+| `--skip-head` | 120 | 跳过片头（秒） |
+| `--skip-tail` | 30 | 跳过片尾（秒） |
+| `--min-gap` | 30 | 片段最小间隔（秒） |
+| `--whisper-model` | tiny | Whisper 模型: tiny/base/small（仅 v10） |
+| `--json` | - | JSON 格式输出 |
+
+## 方案选择
+
+| 场景 | 推荐 |
+|------|------|
+| 有 GPU (CUDA/MPS) | v10 — AI 语义理解，效果最好 |
+| 无 GPU / 资源有限 | v9 — 轻量快速，纯信号分析 |
+| 节奏感强的内容 | v9 — 音频节拍+运动量检测 |
+| 需要语义理解 | v10 — Whisper 内容分类 + CLIP 画面匹配 |
+
+## 护栏
+
+- 绝不修改或删除用户的源视频文件。
+- 若 `{baseDir}/.venv/bin/python` 不存在，先执行 `bash {baseDir}/setup.sh all`。
+- 命令失败时展示错误信息并停止，不要重试。
+- 输出文件默认写在源视频同目录下，不要改变用户未指定的路径。
